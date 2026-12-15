@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>幻羽格斗</title>
+<!-- PWA：双端通用（安卓读 manifest；iOS 只认下面这组 apple-* 标签，两套都留着互不冲突） -->
+<meta name="theme-color" content="#07090f">
+<link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="幻羽格斗">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/fonts.css?v=3">
+<link rel="stylesheet" href="css/style.css?v=43">
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" width="1280" height="720"></canvas>
+
+  <div class="panel panel-top">
+    <button id="installBtn" type="button" hidden>安装到桌面</button>
+    <span id="iosTip" hidden>分享 → 添加到主屏幕<button id="iosTipClose" type="button" aria-label="关闭提示">×</button></span>
+    <button id="sndBtn" type="button">声音：开</button>
+    <button id="voiceBtn" type="button" title="回合 / KO 英文播报（浏览器语音合成）">播报：开</button>
+  </div>
+</div>
+
+<!-- 触控：左滑轴 + 右按键。放在 #stage 外面，竖屏时整体落到舞台下方，不遮画面 -->
+<div id="touch">
+  <div id="joy"><div id="joyKnob"></div></div>
+  <div id="tbtns">
+    <button data-k="punch" class="tb at">拳</button>
+    <button data-k="kick" class="tb at">踢</button>
+    <button data-k="special" class="tb sp">必杀</button>
+    <button data-k="super" class="tb su">超杀</button>
+  </div>
+</div>
+
+<!-- 模式/难度下拉：挂在 body 层（不放进 #stage），避免 iOS WebKit 里 fixed 后代随相对定位祖先发生命中错位 -->
+<div class="panel panel-bottom">
+  <select id="modeSel" title="对战模式">
+    <option value="cpu">1P 对 电脑</option>
+    <option value="pvp">1P 对 2P</option>
+  </select>
+  <select id="lvSel" title="电脑难度">
+    <option value="1">电脑：简单</option>
+    <option value="2" selected>电脑：普通</option>
+    <option value="3">电脑：困难</option>
+  </select>
+  <button id="backBtn" type="button">返回</button>
+</div>
+
+<!-- 资源版本号：换过图集/帧表后 +1，浏览器就不会吃旧缓存（不用再记着 Ctrl+F5） -->
+<script>window.ASSET_V = 107;</script>
+<script src="assets/chars/rin/frames.js?v=37"></script>
+<script src="assets/chars/retsu/frames.js?v=36"></script>
+<script src="assets/chars/ran/frames.js?v=36"></script>
+<script src="assets/chars/go/frames.js?v=40"></script>
+<script src="assets/chars/oboro/frames.js?v=59"></script>
+<script src="assets/chars/kaze/frames.js?v=42"></script>
+<script src="assets/chars/ou/frames.js?v=59"></script>
+<script src="assets/chars/mi/frames.js?v=61"></script>
+<script src="js/data.js?v=59"></script>
+<script src="js/audio.js?v=36"></script>
+<script src="js/fx.js?v=34"></script>
+<script src="js/ui.js?v=1"></script>
+<script src="js/fighter.js?v=54"></script>
+<script src="js/ai.js?v=37"></script>
+<script src="js/game.js?v=84"></script>
+
+<!-- PWA：Service Worker 离线缓存 / 安卓安装按钮 / iOS 添加到主屏幕提示 / 安卓全屏 -->
+<script>
+(function () {
+  var AUTO_FULLSCREEN = true;   // 安卓浏览器首次点触时进全屏（不想自动全屏就改成 false）
+
+  var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  if (standalone) document.body.classList.add('standalone');
+  var coarse = !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+  var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+              (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  /* 1) 注册 SW；首访时 SW 还没接管页面，所以把本页已加载的资源发过去预热，保证第二次打开可离线 */
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function () {
+        function warm() {
+          var sw = navigator.serviceWorker.controller;
+          if (!sw || !performance.getEntriesByType) return;
+          var urls = performance.getEntriesByType('resource').map(function (e) { return e.name; })
+            .filter(function (u) { return u.indexOf(location.origin) === 0 && !/\/sw\.js(\?|$)/.test(u); });
+          if (urls.length) sw.postMessage({ type: 'warm', urls: urls });
+        }
+        if (navigator.serviceWorker.controller) warm();
+        else navigator.serviceWorker.ready.then(warm);
+        setTimeout(warm, 3000);   // 补一次：晚加载的资源也进缓存
+      }).catch(function () {});
+    });
+  }
+
+  /* 2) 安卓：捕获安装提示，游戏内按钮一键装到桌面（iOS 无此事件，走下面的文字提示） */
+  var btn = document.getElementById('installBtn'), deferred = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferred = e;
+    if (btn) btn.hidden = false;
+  });
+  if (btn) btn.addEventListener('click', function () {
+    if (!deferred) return;
+    var p = deferred; deferred = null; btn.hidden = true;
+    try { p.prompt(); if (p.userChoice && p.userChoice.then) p.userChoice.then(function () {}, function () {}); } catch (err) {}
+  });
+  window.addEventListener('appinstalled', function () { deferred = null; if (btn) btn.hidden = true; });
+
+  /* 3) iOS：只能手动添加，给一条一次性的提示（点 × 关掉后不再出现） */
+  var tip = document.getElementById('iosTip'), tipClose = document.getElementById('iosTipClose'), tipOff = false;
+  try { tipOff = localStorage.getItem('huanyu_pwa_tip_off') === '1'; } catch (err) {}
+  if (tip && isIOS && !standalone && !tipOff) {
+    tip.hidden = false;
+    if (tipClose) tipClose.addEventListener('click', function () {
+      tip.hidden = true;
+      try { localStorage.setItem('huanyu_pwa_tip_off', '1'); } catch (err) {}
+    });
+  }
+
+  /* 4) 安卓浏览器：首次点触进全屏，藏掉地址栏（已装成 PWA 或 iOS 都不需要） */
+  if (AUTO_FULLSCREEN && coarse && !standalone) {
+    var done = false;
+    var go = function () {
+      if (done) return; done = true;
+      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      var el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!req) return;
+      try { var p = req.call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(function () {}); } catch (err) {}
+    };
+    window.addEventListener('touchend', go, { once: true, passive: true });
+    window.addEventListener('click', go, { once: true });
+  }
+})();
+</script>
+
+<!-- 返回键：触屏设备没有 Esc，给一个等同 Esc 的回退按钮（桌面端 CSS 隐藏） -->
+<script>
+(function () {
+  var btn = document.getElementById('backBtn');
+  if (!btn) return;
+  function goBack() {
+    var t = window.__test; if (!t) return;
+    var s = t.screen;
+    if (s === 'fight') t.onKey('Escape');          // 对战 → 回选角
+    else if (s === 'result') t.onKey('Escape');    // 结算 → 回标题
+    else if (s === 'select') t.screen = 'title';   // 选角 → 回标题
+    btn.blur();
+  }
+  btn.addEventListener('click', goBack);
+})();
+</script>
+
+<!-- C：横竖屏切换 / 视口变化后按新视口强制回流，修 iOS 独立模式旋转后画面上移、尺寸仍按旧 vh 算 -->
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  function forceReflow() {
+    if (!stage) return;
+    void stage.offsetHeight;
+    document.body.style.minHeight = stage.offsetHeight + 'px';
+    void document.body.offsetHeight;
+    document.body.style.minHeight = '';
+    void document.body.offsetHeight;
+  }
+  function settle() {
+    requestAnimationFrame(forceReflow);
+    setTimeout(forceReflow, 120);
+    setTimeout(forceReflow, 300);
+  }
+  window.addEventListener('orientationchange', settle);
+  window.addEventListener('resize', settle);
+  if (window.visualViewport && window.visualViewport.addEventListener) {
+    window.visualViewport.addEventListener('resize', settle);
+  }
+})();
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+

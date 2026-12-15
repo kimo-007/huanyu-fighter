@@ -1,0 +1,124 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ---------- 舞台尺寸 ----------
+   舞台始终按 16:9 在可用宽度/高度内取最小值，竖屏靠上、触控区放舞台下方。
+   顶部/侧边不再叠加安全区补偿（避免顶部多出一条黑边）；只保留底部手势条避让，
+   防止按键被 iPhone 底部 Home 指示条压住。 */
+:root {
+  --sab: env(safe-area-inset-bottom, 0px);
+  --stage-w: min(100vw, calc((100vh - var(--sab)) * 16 / 9));
+}
+
+html, body { width: 100%; height: 100%; background: #07090f; overflow: hidden; }
+body {
+  display: flex; align-items: center; justify-content: center; font-family: 'GameNoto', "Microsoft YaHei", sans-serif;
+  padding-bottom: var(--sab);
+}
+
+#stage { position: relative; width: var(--stage-w); aspect-ratio: 16 / 9; }
+#cv { width: 100%; height: 100%; display: block; background: #0d1119; touch-action: none; }
+
+/* 设置控件：还原原版朴素圆角样式。模式/难度底部居中，声音/播报右上角 */
+.panel { position: absolute; display: flex; gap: 8px; opacity: .7; z-index: 3; }
+.panel-bottom { bottom: 8px; left: 50%; transform: translateX(-50%); }
+.panel-top { top: 10px; right: 12px; transition: opacity .2s; flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
+/* 返回键：仅触屏移动设备显示；标题页没有上级可回，隐藏；整排不换行 */
+#backBtn { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  #backBtn { display: inline-flex; align-items: center; }
+}
+body[data-screen="title"] #backBtn { display: none !important; }
+.panel-bottom { flex-wrap: nowrap; }
+.panel select, .panel button {
+  font: 13px/1 "Microsoft YaHei", "PingFang SC", sans-serif; color: #e8eaf2;
+  background: rgba(18, 20, 28, .82); border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 6px; padding: 6px 8px; cursor: pointer;
+}
+.panel select:hover, .panel button:hover { border-color: #ffd75e; }
+.panel select:focus, .panel button:focus { outline: none; border-color: #ffd75e; }
+.panel option { background: #12141c; color: #e8eaf2; }
+/* 对战时右上声音/播报淡出，避免压住 2P 头像与血条 */
+body[data-screen="fight"] .panel-top { opacity: 0; pointer-events: none; }
+
+/* ---------- 触控：左滑轴 + 右 2×2 按键（做法参考 SAO） ---------- */
+#touch { display: none; position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+@media (hover: none) and (pointer: coarse) { #touch { display: block; } }
+
+/* 滑轴：按住拖动，摇杆跟着手指走。上=跳、下=防御、左右=移动 */
+#joy {
+  position: absolute; left: 4vw; bottom: calc(11vh + var(--sab));
+  width: 140px; height: 140px; border-radius: 50%;
+  border: 2px solid rgba(255, 207, 90, .42); background: rgba(14, 18, 28, .34);
+  pointer-events: auto; touch-action: none;
+}
+#joyKnob {
+  position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px;
+  border-radius: 50%; background: rgba(255, 207, 90, .44); border: 1px solid rgba(255, 215, 94, .85);
+  pointer-events: none;
+}
+#joy.on { border-color: rgba(255, 207, 90, .8); background: rgba(14, 18, 28, .5); }
+#joy.on #joyKnob { background: rgba(255, 207, 90, .74); }
+
+/* 按键：拳/踢大一点，必杀/超杀用各自配色描边 */
+#tbtns {
+  position: absolute; right: 4vw; bottom: calc(11vh + var(--sab));
+  display: grid; grid-template-columns: repeat(2, 68px); gap: 12px; pointer-events: auto;
+}
+.tb {
+  width: 68px; height: 68px; padding: 0; border-radius: 50%;
+  background: rgba(14, 18, 28, .56); border: 2px solid rgba(255, 120, 60, .75);
+  color: #fff; font: 400 22px/1 'GameHY', 'GameNoto', sans-serif;
+  -webkit-tap-highlight-color: transparent; user-select: none; touch-action: none;
+  text-shadow: 0 0 4px #000, 0 2px 0 #000;
+}
+.tb.sp { font-size: 17px; border-color: rgba(120, 170, 255, .85); }
+.tb.su { font-size: 17px; border-color: rgba(255, 110, 210, .9); }
+.tb.on, .tb:active { background: linear-gradient(#fff1b0, #ff9a1a); color: #2a0603; text-shadow: none; }
+
+/* 竖屏：舞台靠上，触控区整体放到舞台下方（舞台高 = 舞台宽 × 9/16），完全不遮画面 */
+@media (orientation: portrait) {
+  body { align-items: flex-start; }
+  #touch {
+    top: calc(var(--stage-w) * 9 / 16); background: linear-gradient(#0b101a, #07090f);
+    border-top: 1px solid rgba(255, 255, 255, .08);
+  }
+  #joy { left: 6vw; bottom: calc(9vh + var(--sab)); }
+  #tbtns { right: 6vw; bottom: calc(9vh + var(--sab)); }
+  /* 模式/难度下拉框在竖屏会压住选角卡片（舞台缩得比控件还矮）：挪到舞台下方的空档里 */
+  .panel-bottom { position: fixed; top: calc(var(--stage-w) * 9 / 16 + 10px); bottom: auto; z-index: 25; }
+
+  /* 仅 PWA 独立模式（body.standalone）：舞台垂直居中、再上移 9vh，避开顶部状态栏；
+     手机网页版不加这个类，保持原来靠上的布局不动。 */
+  body.standalone { align-items: center; }
+  /* 用相对定位上移而不是 transform：stage 是面板的祖先，transform 会让 fixed 面板改以 stage 为参照 */
+  body.standalone #stage { position: relative; top: -9vh; }
+  body.standalone #touch { top: calc(((100vh - var(--sab)) + var(--stage-w) * 9 / 16) / 2 - 9vh); }
+  body.standalone .panel-bottom { top: calc(((100vh - var(--sab)) + var(--stage-w) * 9 / 16) / 2 - 9vh + 10px); }
+}
+
+/* 窄屏（小手机）：控件收一档，避免左右挤在一起 */
+@media (max-width: 380px) {
+  #joy { width: 120px; height: 120px; }
+  #joyKnob { width: 50px; height: 50px; margin: -25px 0 0 -25px; }
+  #tbtns { grid-template-columns: repeat(2, 58px); gap: 10px; }
+  .tb { width: 58px; height: 58px; font-size: 19px; }
+  .tb.sp, .tb.su { font-size: 15px; }
+  .panel-bottom { gap: 6px; }
+}
+@media (max-width: 760px) {
+  .panel select, .panel button { font-size: 12px; padding: 5px 8px 6px 7px; letter-spacing: 0; }
+}
+
+/* ---------- PWA：安卓安装按钮 / iOS 添加到主屏幕提示（默认隐藏，触发时才显示） ---------- */
+#installBtn[hidden], #iosTip[hidden] { display: none !important; }
+#iosTip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font: 12px/1 "Microsoft YaHei", "PingFang SC", sans-serif; color: #e8eaf2;
+  background: rgba(18, 20, 28, .82); border: 1px solid rgba(255, 215, 94, .45);
+  border-radius: 6px; padding: 5px 6px 5px 8px; white-space: nowrap;
+}
+#iosTip button {
+  border: none; background: none; color: #ffd75e; font-size: 15px; line-height: 1;
+  padding: 0 3px; cursor: pointer;
+}
+@media (max-width: 760px) { #iosTip { font-size: 11px; } }

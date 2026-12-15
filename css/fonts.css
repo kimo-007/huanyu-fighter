@@ -1,0 +1,48 @@
+/* 自托管游戏字体（本地字体文件，不依赖系统字体、不联网）
+ * 字体都按"游戏里实际用到的字"做过子集化（工具：node fonts.mjs build）——
+ * 改了界面文案后如果出现"某个字变成宋体/黑体"，需要重新生成一次子集。 */
+@font-face {
+  font-family: 'GameAnton';          /* 英文大字 / 数字：K.O.、FIGHT!、计时、连击 */
+  src: url('../assets/fonts/anton.woff') format('woff');
+  font-weight: 400; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'GameBrush';          /* 毛笔字：标题 Logo、角色名、招式名 */
+  src: url('../assets/fonts/brush.woff') format('woff');
+  font-weight: 400; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'GameHY';             /* 站酷庆科黄油体：HUD 中文标签 */
+  src: url('../assets/fonts/huangyou.woff') format('woff');
+  font-weight: 400; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'GameZCOOL';          /* 经典中文展示：招式名 / 角色名 / 标题 */
+  src: url('../assets/fonts/zcool.woff2') format('woff2');
+  font-weight: 400; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'GameTeko';           /* 经典数字：计时 / 连击 / VICTORY */
+  src: url('../assets/fonts/teko-600.woff2') format('woff2');
+  font-weight: 600; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'GameTeko';
+  src: url('../assets/fonts/teko-700.woff2') format('woff2');
+  font-weight: 700; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'GameNoto';           /* 正文说明 */
+  src: url('../assets/fonts/noto-500.woff') format('woff');
+  font-weight: 500; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'GameNoto';
+  src: url('../assets/fonts/noto-700.woff') format('woff');
+  font-weight: 700; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'GameNoto';
+  src: url('../assets/fonts/noto-900.woff') format('woff');
+  font-weight: 900; font-style: normal; font-display: block;
+}
