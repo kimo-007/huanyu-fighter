@@ -4,6 +4,15 @@
 
 纯前端 2D 横版格斗游戏。**8 名原创角色、必杀与超必杀、弹幕对波抵消**，支持键盘双人对战、触屏操作与离线游玩。
 
+## 预览
+
+![游戏画面预览](docs/preview.gif)
+
+| 标题画面 | 对战画面 |
+| --- | --- |
+| ![画面](docs/screenshot-1.webp) | ![画面](docs/screenshot-2.webp) |
+
+
 ## 怎么运行
 
 双击 `index.html` 即可（Edge / Chrome）。

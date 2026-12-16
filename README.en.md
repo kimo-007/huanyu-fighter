@@ -4,6 +4,15 @@
 
 A pure front-end 2D side-view fighting game. **Eight original characters, specials and super specials, projectile clash cancellation**, with keyboard two-player, touch controls and offline play.
 
+## Preview
+
+![游戏画面预览](docs/preview.gif)
+
+| Title screen | Battle |
+| --- | --- |
+| ![画面](docs/screenshot-1.webp) | ![画面](docs/screenshot-2.webp) |
+
+
 ## How to Run
 
 Double-click `index.html` (Edge / Chrome).
